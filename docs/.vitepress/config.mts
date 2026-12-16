@@ -24,7 +24,8 @@ export default defineConfig({
         text: 'K8s Agent',
         activeMatch: '^/k8s-agent/',
         items: [
-          { text: 'client-go 控制器与异常诊断设计', link: '/k8s-agent/informer-workqueue' }
+          { text: 'client-go 控制器与异常诊断设计', link: '/k8s-agent/informer-workqueue' },
+          { text: '诊断现场采集：Pod Summary、Events 与末尾 Logs', link: '/k8s-agent/evidence-collector' }
         ]
       }
     ],
@@ -56,6 +57,10 @@ export default defineConfig({
           {
             text: '4. client-go 控制器与异常诊断设计',
             link: '/k8s-agent/informer-workqueue'
+          },
+          {
+            text: '5. 诊断现场采集：Pod Summary、Events 与末尾 Logs',
+            link: '/k8s-agent/evidence-collector'
           }
         ]
       }

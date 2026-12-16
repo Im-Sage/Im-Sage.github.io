@@ -30,4 +30,8 @@ features:
     details: K8s Agent 第 4 篇：基于 Informer 与 Workqueue 的事件驱动架构、内部全链路拆解及 Kind 集群实测排障复盘。
     link: /k8s-agent/informer-workqueue
     linkText: 阅读第 4 篇
+  - title: 诊断现场采集：Pod Summary、Events 与末尾 Logs
+    details: K8s Agent 第 5 篇：拆解 podSummary 缓存提取、podEvents 按 UID 分页与内存保护、podLogs 16KB 滑动窗口及实测日志复盘。
+    link: /k8s-agent/evidence-collector
+    linkText: 阅读第 5 篇
 ---

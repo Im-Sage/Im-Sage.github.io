@@ -57,6 +57,47 @@ description: K8s Agent 第 4 篇：基于 client-go Informer 与 Workqueue 的�
    - **并发互斥与不丢最新状态**：当 Worker 通过 `Get()` 取出一个 `key` 时，它会从 `dirty` 移入 `processing`；如果处理过程中该 Pod 又发生了新变更，新的 `Add(key)` 会把 `key` 重新放进 `dirty`（但此时不会立刻放进 `queue`，防止两个 Worker 并发处理同一个 Pod）；直到当前 Worker 调用 `Done(key)` 将其移出 `processing`，队列检查到它仍在 `dirty` 中，才会再次 `Push` 回 `queue` 触发下一轮诊断。
    - **双层限速**：`DefaultTypedControllerRateLimiter` 同时组合了单 Key 指数退避（初始 `5ms`、按 `2^failures` 递增、上限 `1000s`）和全局令牌桶（`10 QPS`、突发容量 `100`）。
 
+### 2.3 并发时序推演：多 Worker 空闲时，同一 Pod 连续变更会并发吗？
+
+> [!TIP]
+> **经典控制器面试题**：假设控制器启动了 3 个 Worker，发生如下时序：
+> 1. Pod `A` 发生变化，执行 `queue.Add(A)`；
+> 2. Worker 1 调用 `queue.Get()` 取出 `A`，开始诊断；
+> 3. Worker 1 尚未处理结束，Pod `A` 又连续发生了 3 次变化，触发 3 次 `queue.Add(A)`；
+> 4. 此时 Worker 2 和 Worker 3 都处于空闲状态。
+>
+> **请问**：Worker 2 或 Worker 3 会不会拿到 `A` 并与 Worker 1 同时处理？这 3 次更新最终会怎样处理？请结合 `queue`、`dirty`、`processing` 三个内部结构以及 `Done(A)` 解释完整执行时序。
+
+#### 结论先行
+
+1. **Worker 2 和 Worker 3 绝对不会与 Worker 1 同时处理 `A`**。`workqueue` 严格保证**同一时刻同一个 Key 最多只能在一个 Worker 中执行**。
+2. **Worker 1 处理期间的 3 次 `Add(A)` 会被去重合并为 1 次待处理标记**，在 Worker 1 调用 `Done(A)` 后仅触发**新一轮 1 次**补充诊断；新的 Worker 会从 `Indexer` 直接读取 3 次变更落地后的最新 Pod 状态，既不丢状态，也不会把 3 次变更拆成 3 次重复诊断。
+
+#### 完整状态机模拟过程
+
+`client-go/util/workqueue` 内部的核心规则只有三条：
+- `Add(item)`：若 `item` 已在 `dirty` 中直接返回；否则加入 `dirty`。接着检查若 `item` 在 `processing` 中也直接返回（**不进 `queue`**）；只有都不在时才追加进 `queue` 并 `cond.Signal()` 唤醒一个空闲 Worker。
+- `Get()`：从 `queue` 头部弹出 `item`，将其**移入 `processing` 并从 `dirty` 删除**（队列为空时通过 `cond.Wait()` 阻塞等待）。
+- `Done(item)`：将 `item` **移出 `processing`**；随后检查若 `item` 此时仍在 `dirty` 中，则把它重新追加进 `queue` 并 `cond.Signal()` 唤醒一个空闲 Worker。
+
+按时间顺序推演三个结构的变化过程如下：
+
+| 阶段 | 触发事件 / 调用 | `queue`（待取 FIFO） | `dirty`（待处理集合） | `processing`（处理中集合） | Worker 状态与内部动作说明 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **T0** | 初始状态 | `[]` | `{}` | `{}` | Worker 1 / 2 / 3 均阻塞在 `Get()` 的 `cond.Wait()` 上 |
+| **T1** | Pod `A` 变更 → `Add(A)` | `[A]` | `{A}` | `{}` | `A` 不在 `dirty` 也不在 `processing`，写入 `dirty` 和 `queue`，`Signal()` 唤醒一个 Worker（假设为 Worker 1） |
+| **T2** | Worker 1 调用 `Get()` | `[]` | `{}` | `{A}` | 弹出 `A`，移入 `processing` 并从 `dirty` 删除；Worker 1 开始 `syncPod(A)`，Worker 2 / 3 继续阻塞等待 |
+| **T3-1** | 第 1 次更新 → `Add(A)` | `[]` | `{A}` | `{A}` | `A` 不在 `dirty`，加入 `dirty`；但检查到 `A` 在 `processing` 中，**直接返回，不进 `queue`、不唤醒 Worker** |
+| **T3-2** | 第 2 次更新 → `Add(A)` | `[]` | `{A}` | `{A}` | 命中 `dirty.has(A) == true`，**直接返回**（被 `dirty` 去重合并） |
+| **T3-3** | 第 3 次更新 → `Add(A)` | `[]` | `{A}` | `{A}` | 再次命中 `dirty.has(A) == true`，**直接返回**（继续合并） |
+| **T4** | 检查空闲 Worker | `[]` | `{A}` | `{A}` | `queue` 为空且无新信号，空闲的 Worker 2 / 3 **继续阻塞，不可能拿到 `A`** |
+| **T5** | Worker 1 完成 → `Done(A)` | `[A]` | `{A}` | `{}` | 先从 `processing` 移除 `A`；发现 `A` 仍在 `dirty` 中，将其重新压回 `queue` 并 `Signal()` 唤醒空闲的 Worker 2（或 3） |
+| **T6** | Worker 2 调用 `Get()` | `[]` | `{}` | `{A}` | 弹出 `A` 移入 `processing`、清空 `dirty`；Worker 2 从 `Indexer` 读到 3 次变更后的最新快照，只跑 **1 轮**诊断 |
+| **T7** | Worker 2 完成 → `Done(A)` | `[]` | `{}` | `{}` | `A` 移出 `processing`，检查 `dirty` 为空，本轮状态彻底收敛 |
+
+> [!NOTE]
+> **一个常见追问**：如果 T5 时 `Signal()` 唤醒了 Worker 2，那么由 Worker 2 接手新一轮诊断；如果当时所有其他 Worker 也都在忙（没有空闲 Worker 在 `Wait`），而 Worker 1 `Done(A)` 后马上进入下一次循环调用 `Get()`，它自己也会把重新入队的 `A` 取走处理。但无论哪种调度顺序，**同一时间永远只有一个 Worker 在处理 `A`**，且 **Worker 1 未完成期间发生的任意多次 `Add(A)` 都会被合并成一次滞后重查**。
+
 ---
 
 ## 3. 核心源码走读与工程取舍
