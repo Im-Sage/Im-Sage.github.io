@@ -1,25 +1,33 @@
 ---
-# https://vitepress.dev/reference/default-theme-home-page
 layout: home
 
 hero:
   name: "Sage's Tech Notes"
   text: "Go 后端与云原生工程实践"
-  tagline: My great project tagline
+  tagline: 聚焦高并发缓存治理、PostgreSQL 调优、Kubernetes 工程化与控制器开发复盘
   actions:
     - theme: brand
-      text: Markdown Examples
-      link: /markdown-examples
+      text: CloudTask 项目复盘
+      link: /cloudtask/cache-and-concurrency
     - theme: alt
-      text: API Examples
-      link: /api-examples
+      text: K8s Agent 专题
+      link: /k8s-agent/informer-workqueue
 
 features:
-  - title: Feature A
-    details: Lorem ipsum dolor sit amet, consectetur adipiscing elit
-  - title: Feature B
-    details: Lorem ipsum dolor sit amet, consectetur adipiscing elit
-  - title: Feature C
-    details: Lorem ipsum dolor sit amet, consectetur adipiscing elit
+  - title: 缓存一致性、singleflight 与限流容灾
+    details: CloudTask 第 1 篇：高并发读写链路下的缓存更新策略、防击穿合并与多级限流降级实践。
+    link: /cloudtask/cache-and-concurrency
+    linkText: 阅读第 1 篇
+  - title: 多副本布隆隐患与 PG 锁/索引排查
+    details: CloudTask 第 2 篇：分布式多副本场景下布隆过滤器状态漂移分析，以及 PostgreSQL 锁冲突与索引优化复盘。
+    link: /cloudtask/bloom-and-postgres
+    linkText: 阅读第 2 篇
+  - title: K8s 部署、安全基线与 CI/CD 闭环
+    details: CloudTask 第 3 篇：从容器镜像瘦身、Pod 安全上下文到自动化构建部署的云原生交付闭环。
+    link: /cloudtask/k8s-and-cicd
+    linkText: 阅读第 3 篇
+  - title: client-go 控制器与异常诊断设计
+    details: K8s Agent 第 4 篇：基于 Informer 与 Workqueue 的事件驱动架构、内部全链路拆解及 Kind 集群实测排障复盘。
+    link: /k8s-agent/informer-workqueue
+    linkText: 阅读第 4 篇
 ---
-

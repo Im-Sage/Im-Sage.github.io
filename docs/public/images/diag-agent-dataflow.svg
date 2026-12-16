@@ -1,0 +1,172 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 650" width="1060" height="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">
+  <rect width="1060" height="650" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="530" y="34" text-anchor="middle" font-size="16" font-weight="700" fill="#0f172a">k8s-diag-agent 数据全链路与 client-go 内部机制拆解</text>
+
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#16a34a"/>
+    </marker>
+    <marker id="arr-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#ea580c"/>
+    </marker>
+  </defs>
+
+  <!-- API Server -->
+  <rect x="28" y="64" width="208" height="142" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="132" y="88" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0f172a">Kubernetes API Server</text>
+  <text x="42" y="112" font-size="11" fill="#475569">• 集群 Pod 真实状态（etcd）</text>
+  <text x="42" y="132" font-size="11" fill="#475569">• WithNamespace 限制监听范围</text>
+  <text x="42" y="152" font-size="11" fill="#475569">• ① List 返回全量快照与 RV</text>
+  <text x="42" y="172" font-size="11" fill="#475569">• ② Watch 流式推送增量事件</text>
+  <text x="42" y="192" font-size="10.5" fill="#64748b">  （断流 / 410 Gone 时回退重 List）</text>
+
+  <!-- Lifecycle note box below API Server -->
+  <rect x="28" y="226" width="208" height="136" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="42" y="250" font-size="12" font-weight="700" fill="#334155">控制器启动与停机闭环</text>
+  <text x="42" y="272" font-size="10.5" fill="#475569">1. WaitForCacheSync 等待缓存就绪</text>
+  <text x="42" y="292" font-size="10.5" fill="#475569">2. 启动 workers 个消费协程</text>
+  <text x="42" y="312" font-size="10.5" fill="#475569">3. 收到 SIGINT / SIGTERM 信号</text>
+  <text x="42" y="332" font-size="10.5" fill="#475569">4. queue.ShutDown() 广播退出</text>
+  <text x="42" y="350" font-size="10.5" fill="#475569">5. wg.Wait() 等待在途任务收尾</text>
+
+  <!-- SharedIndexInformer Dashed Container -->
+  <rect x="272" y="52" width="760" height="316" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="290" y="74" font-size="12.5" font-weight="700" fill="#334155">SharedIndexInformer（client-go 本地缓存与事件分发层）</text>
+
+  <!-- List & Watch Arrows -->
+  <line x1="236" y1="108" x2="290" y2="108" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)" marker-start="url(#arr)"/>
+  <rect x="241" y="88" width="44" height="16" rx="3" fill="#ffffff"/>
+  <text x="263" y="100" text-anchor="middle" font-size="10.5" font-weight="600" fill="#334155">① List</text>
+
+  <line x1="236" y1="156" x2="290" y2="156" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arr-blue)"/>
+  <rect x="236" y="160" width="54" height="16" rx="3" fill="#ffffff"/>
+  <text x="263" y="172" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1d4ed8">② Watch</text>
+
+  <!-- 1. Reflector -->
+  <rect x="292" y="86" width="204" height="114" rx="8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="394" y="108" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1e3a8a">1. Reflector</text>
+  <text x="304" y="129" font-size="10.5" fill="#1e40af">• 初始 List(RV="0") 拉取全量</text>
+  <text x="304" y="147" font-size="10.5" fill="#1e40af">• 持最新 RV 建 Watch HTTP 长连</text>
+  <text x="304" y="165" font-size="10.5" fill="#1e40af">• 断连时 BackoffUntil 退避重连</text>
+  <text x="304" y="183" font-size="10.5" fill="#475569">• 重连若需全量同步 → Replace</text>
+
+  <line x1="496" y1="143" x2="528" y2="143" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arr-blue)"/>
+
+  <!-- 2. DeltaFIFO -->
+  <rect x="530" y="80" width="268" height="170" rx="8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="664" y="101" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1e3a8a">2. DeltaFIFO（变更合并队列）</text>
+
+  <rect x="542" y="110" width="244" height="36" rx="5" fill="#ffffff" stroke="#93c5fd" stroke-width="1"/>
+  <text x="552" y="125" font-size="10" font-weight="700" fill="#1e3a8a">queue []string（待出队 Key FIFO）：</text>
+  <text x="552" y="139" font-size="10" fill="#334155">["ns/postgres-0", "ns/api-598l7", ...]</text>
+
+  <rect x="542" y="152" width="244" height="88" rx="5" fill="#ffffff" stroke="#93c5fd" stroke-width="1"/>
+  <text x="552" y="167" font-size="10" font-weight="700" fill="#1e3a8a">items map[key]Deltas（同 Key 变更切片）：</text>
+  <text x="552" y="183" font-size="10" fill="#334155">"ns/api-598l7": [</text>
+  <text x="562" y="198" font-size="10" fill="#15803d">{Type: Added,   Object: Pod 快照 1},</text>
+  <text x="562" y="213" font-size="10" fill="#b45309">{Type: Updated, Object: Pod 快照 2}</text>
+  <text x="552" y="228" font-size="10" fill="#334155">]  // 另有 Deleted / Replaced</text>
+
+  <line x1="798" y1="143" x2="828" y2="143" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arr-blue)"/>
+
+  <!-- 3. HandleDeltas -->
+  <rect x="830" y="80" width="188" height="122" rx="8" fill="#fefce8" stroke="#ca8a04" stroke-width="1.5"/>
+  <text x="924" y="102" text-anchor="middle" font-size="12.5" font-weight="700" fill="#713f12">3. HandleDeltas 消费</text>
+  <text x="842" y="123" font-size="10.5" fill="#854d0e">processLoop 循环 Pop：</text>
+  <text x="842" y="142" font-size="10.5" fill="#14532d">① 先更新本地 Indexer</text>
+  <text x="842" y="160" font-size="10.5" fill="#1e40af">② 再投递给 Listener</text>
+  <text x="842" y="179" font-size="10" fill="#9a3412">注：重连 Replaced 会触发</text>
+  <text x="842" y="193" font-size="10" fill="#9a3412">Sync 型 Update 通知</text>
+
+  <!-- HandleDeltas -> Indexer -->
+  <path d="M 862 202 L 862 222 L 814 222 L 814 308 L 800 308" fill="none" stroke="#16a34a" stroke-width="1.5" marker-end="url(#arr-green)"/>
+
+  <!-- 4. Indexer -->
+  <rect x="530" y="264" width="268" height="90" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="664" y="286" text-anchor="middle" font-size="12.5" font-weight="700" fill="#14532d">4. Indexer（ThreadSafeStore）</text>
+  <text x="544" y="307" font-size="10.5" fill="#166534">• 仅保存每个 Key 的最新 *corev1.Pod 对象</text>
+  <text x="544" y="325" font-size="10.5" fill="#166534">• 例："cloudtask-dev/postgres-0" → Pod</text>
+  <text x="544" y="343" font-size="10.5" fill="#475569">• 供 Worker 并发读缓存，不直接压 API Server</text>
+
+  <!-- HandleDeltas -> EventHandler -->
+  <line x1="924" y1="202" x2="924" y2="250" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arr-blue)"/>
+  <text x="932" y="232" font-size="10" fill="#1d4ed8">异步队列分发</text>
+
+  <!-- 5. EventHandler -->
+  <rect x="830" y="252" width="188" height="102" rx="8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="924" y="274" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1e3a8a">5. EventHandler</text>
+  <text x="842" y="294" font-size="10.5" fill="#1e40af">processorListener 串行回调</text>
+  <text x="842" y="312" font-size="10.5" fill="#1e40af">• AddFunc / UpdateFunc</text>
+  <text x="842" y="330" font-size="10.5" fill="#1e40af">• MetaNamespaceKeyFunc(obj)</text>
+  <text x="842" y="346" font-size="10" fill="#475569">→ 只投 Key 并立刻返回，不阻塞</text>
+
+  <!-- EventHandler -> Workqueue -->
+  <line x1="924" y1="354" x2="924" y2="394" stroke="#ea580c" stroke-width="1.6" marker-end="url(#arr-orange)"/>
+  <rect x="860" y="366" width="128" height="18" rx="4" fill="#fff7ed"/>
+  <text x="924" y="379" text-anchor="middle" font-size="10.5" font-weight="600" fill="#9a3412">c.queue.Add(key)</text>
+
+  <!-- 6. Workqueue -->
+  <rect x="530" y="396" width="502" height="232" rx="8" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+  <text x="781" y="420" text-anchor="middle" font-size="13" font-weight="700" fill="#9a3412">6. TypedRateLimitingQueue（workqueue 内部结构与限速策略）</text>
+
+  <!-- Workqueue left: 3 internal structures -->
+  <rect x="546" y="434" width="234" height="180" rx="6" fill="#ffffff" stroke="#fdba74" stroke-width="1.2"/>
+  <text x="663" y="454" text-anchor="middle" font-size="11.5" font-weight="700" fill="#9a3412">核心去重三结构（Typed[string]）</text>
+  <text x="556" y="476" font-size="10.5" font-weight="700" fill="#0f172a">① queue []string（FIFO 待消费）</text>
+  <text x="564" y="493" font-size="10" fill="#475569">["cloudtask-dev/api-598l7", ...]</text>
+  <text x="556" y="516" font-size="10.5" font-weight="700" fill="#0f172a">② dirty set[string]（待处理集合）</text>
+  <text x="564" y="533" font-size="10" fill="#475569">Add(k) 若已在 dirty 则直接去重合并</text>
+  <text x="556" y="556" font-size="10.5" font-weight="700" fill="#0f172a">③ processing set[string]（处理中）</text>
+  <text x="564" y="573" font-size="10" fill="#475569">Get 时移入；处理期间若再 Add 会留</text>
+  <text x="564" y="588" font-size="10" fill="#475569">在 dirty，Done 后自动重新 Push 入队</text>
+
+  <!-- Workqueue right: RateLimiter -->
+  <rect x="792" y="434" width="224" height="180" rx="6" fill="#ffffff" stroke="#fdba74" stroke-width="1.2"/>
+  <text x="904" y="454" text-anchor="middle" font-size="11.5" font-weight="700" fill="#9a3412">延迟与限速（DefaultController）</text>
+  <text x="802" y="476" font-size="10.5" fill="#334155">• DelayingQueue：最小堆管理延迟到期</text>
+  <text x="802" y="497" font-size="10.5" fill="#334155">• 单 Key 指数退避：</text>
+  <text x="812" y="514" font-size="10" fill="#c2410c">5ms × 2^failures（上限 1000s）</text>
+  <text x="802" y="535" font-size="10.5" fill="#334155">• 全局令牌桶限速：</text>
+  <text x="812" y="552" font-size="10" fill="#c2410c">10 QPS，突发容量 burst = 100</text>
+  <text x="802" y="574" font-size="10.5" fill="#15803d">• 成功：Forget(key) 清零失败计数</text>
+  <text x="802" y="594" font-size="10.5" fill="#dc2626">• 失败：AddRateLimited(key) 重试</text>
+
+  <!-- Workqueue -> Worker Pool -->
+  <line x1="530" y1="510" x2="492" y2="510" stroke="#475569" stroke-width="1.6" marker-end="url(#arr)"/>
+  <text x="511" y="502" text-anchor="middle" font-size="10" font-weight="600" fill="#475569">Get()</text>
+
+  <!-- 7. Worker Pool -->
+  <rect x="28" y="396" width="462" height="232" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="259" y="420" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">7. Worker Pool（-workers 3）与 Pod 异常诊断</text>
+
+  <!-- 3 Worker pills -->
+  <rect x="46" y="434" width="128" height="32" rx="6" fill="#ffffff" stroke="#64748b" stroke-width="1.2"/>
+  <text x="110" y="454" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Worker 1</text>
+
+  <rect x="195" y="434" width="128" height="32" rx="6" fill="#ffffff" stroke="#64748b" stroke-width="1.2"/>
+  <text x="259" y="454" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Worker 2</text>
+
+  <rect x="344" y="434" width="128" height="32" rx="6" fill="#ffffff" stroke="#64748b" stroke-width="1.2"/>
+  <text x="408" y="454" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Worker 3</text>
+
+  <!-- Worker internal flow -->
+  <rect x="46" y="478" width="426" height="136" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="58" y="497" font-size="11" font-weight="700" fill="#0f172a">processNextItem → syncPod(ctx, key, workerID)：</text>
+  <text x="58" y="517" font-size="10.5" fill="#334155">① c.queue.Get() 阻塞取 key（注册 defer c.queue.Done(key)）</text>
+  <text x="58" y="536" font-size="10.5" fill="#15803d">② c.indexer.GetByKey(key) 读本地最新 *corev1.Pod（无则跳过）</text>
+  <text x="58" y="555" font-size="10.5" fill="#334155">③ abnormalReason(pod)：删/成功跳过 → Waiting → Terminated</text>
+  <text x="72" y="572" font-size="10.5" fill="#334155">→ LastTerminationState → Unschedulable → PodFailed</text>
+  <text x="58" y="591" font-size="10.5" fill="#1d4ed8">④ 命中异常输出 slog.Warn 并 Forget(key)</text>
+  <text x="72" y="607" font-size="10.5" fill="#dc2626">若处理返回 err 则 AddRateLimited(key) 退避重试</text>
+
+  <!-- Worker -> Indexer GetByKey dashed green arrow -->
+  <path d="M 314 396 L 314 308 L 526 308" fill="none" stroke="#16a34a" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#arr-green)"/>
+  <rect x="328" y="294" width="184" height="22" rx="4" fill="#f0fdf4"/>
+  <text x="420" y="309" text-anchor="middle" font-size="10.5" font-weight="700" fill="#15803d">② GetByKey(key) 查最新 Pod</text>
+</svg>

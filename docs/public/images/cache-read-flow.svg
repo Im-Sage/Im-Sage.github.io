@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 420" width="920" height="420" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">
+  <rect width="920" height="420" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="460" y="34" text-anchor="middle" font-size="16" font-weight="700" fill="#0f172a">GetTaskByID 高并发读链路与多级防线</text>
+
+  <!-- Markers -->
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#16a34a"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+    </marker>
+  </defs>
+
+  <!-- Step 1: Request -->
+  <rect x="28" y="80" width="110" height="56" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="83" y="104" text-anchor="middle" font-size="13" font-weight="600" fill="#0f172a">GET /tasks/:id</text>
+  <text x="83" y="123" text-anchor="middle" font-size="11" fill="#475569">HTTP ctx</text>
+
+  <line x1="138" y1="108" x2="176" y2="108" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- Step 2: First Redis check -->
+  <rect x="178" y="72" width="150" height="72" rx="8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="253" y="96" text-anchor="middle" font-size="13" font-weight="600" fill="#1e3a8a">1. 一次查 Redis</text>
+  <text x="253" y="114" text-anchor="middle" font-size="11" fill="#1d4ed8">GetResult (100ms)</text>
+  <text x="253" y="131" text-anchor="middle" font-size="10.5" fill="#475569">loading: 视为未命中</text>
+
+  <!-- Hit branch -->
+  <line x1="253" y1="144" x2="253" y2="196" stroke="#16a34a" stroke-width="1.5" marker-end="url(#arrow-green)"/>
+  <rect x="178" y="198" width="150" height="52" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="253" y="220" text-anchor="middle" font-size="12" font-weight="600" fill="#14532d">命中缓存直接返回</text>
+  <text x="253" y="238" text-anchor="middle" font-size="11" fill="#15803d">200 任务 / 404 空值</text>
+
+  <!-- Miss -> singleflight -->
+  <line x1="328" y1="108" x2="368" y2="108" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="348" y="100" text-anchor="middle" font-size="10.5" fill="#64748b">未命中</text>
+
+  <!-- Singleflight container -->
+  <rect x="370" y="56" width="522" height="334" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="386" y="78" font-size="12.5" font-weight="700" fill="#334155">2. singleflight.DoChan("task:&lt;id&gt;")  |  loadCtx = WithoutCancel(ctx) + 3s 超时</text>
+
+  <!-- Outer select box -->
+  <rect x="386" y="96" width="150" height="80" rx="8" fill="#fefce8" stroke="#ca8a04" stroke-width="1.5"/>
+  <text x="461" y="119" text-anchor="middle" font-size="12.5" font-weight="600" fill="#713f12">外层 select 等待</text>
+  <text x="461" y="138" text-anchor="middle" font-size="11" fill="#854d0e">ctx.Done() 立即退出</text>
+  <text x="461" y="156" text-anchor="middle" font-size="11" fill="#854d0e">resultCh 共享结果</text>
+
+  <line x1="536" y1="136" x2="574" y2="136" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- Step 3: Double check -->
+  <rect x="576" y="104" width="142" height="64" rx="8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="647" y="128" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1e3a8a">3. 二次查 Redis</text>
+  <text x="647" y="147" text-anchor="middle" font-size="11" fill="#1d4ed8">命中则不消耗令牌</text>
+
+  <line x1="647" y1="168" x2="647" y2="196" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- Step 4: Token bucket -->
+  <rect x="576" y="198" width="142" height="62" rx="8" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+  <text x="647" y="221" text-anchor="middle" font-size="12.5" font-weight="600" fill="#9a3412">4. 令牌桶限流</text>
+  <text x="647" y="240" text-anchor="middle" font-size="11" fill="#c2410c">rate=10/s, burst=5</text>
+
+  <!-- 429 reject -->
+  <line x1="718" y1="229" x2="758" y2="229" stroke="#dc2626" stroke-width="1.5" marker-end="url(#arrow-red)"/>
+  <rect x="760" y="203" width="116" height="52" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+  <text x="818" y="225" text-anchor="middle" font-size="12" font-weight="600" fill="#991b1b">快速拒绝</text>
+  <text x="818" y="243" text-anchor="middle" font-size="11" fill="#dc2626">429 RATE_LIMITED</text>
+
+  <line x1="647" y1="260" x2="647" y2="288" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- Step 5: Semaphore -->
+  <rect x="576" y="290" width="142" height="62" rx="8" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+  <text x="647" y="313" text-anchor="middle" font-size="12.5" font-weight="600" fill="#9a3412">5. 信号量并发控制</text>
+  <text x="647" y="332" text-anchor="middle" font-size="11" fill="#c2410c">slots 容量 10</text>
+
+  <line x1="576" y1="321" x2="540" y2="321" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- Step 6: BeginFill -> PG -> FinishFill -->
+  <rect x="386" y="278" width="152" height="94" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="462" y="300" text-anchor="middle" font-size="12" font-weight="700" fill="#14532d">6. 回源与安全回填</text>
+  <text x="462" y="320" text-anchor="middle" font-size="10.5" fill="#166534">① BeginFill: SetNX 3s</text>
+  <text x="462" y="338" text-anchor="middle" font-size="10.5" fill="#166534">② PostgreSQL 查库</text>
+  <text x="462" y="356" text-anchor="middle" font-size="10.5" fill="#166534">③ FinishFill: Lua 校验</text>
+
+  <!-- Redis fail note -->
+  <rect x="28" y="290" width="300" height="82" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="42" y="313" font-size="11.5" font-weight="700" fill="#334155">Redis 异常降级策略</text>
+  <text x="42" y="333" font-size="11" fill="#475569">• GetResult / BeginFill / FinishFill 失败仅打 Warn</text>
+  <text x="42" y="351" font-size="11" fill="#475569">• 请求仍受 singleflight + limiter + slots 保护回源 PG</text>
+</svg>
