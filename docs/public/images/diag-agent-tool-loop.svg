@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 580" width="900" height="580" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">
+  <rect width="900" height="580" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="450" y="34" text-anchor="middle" font-size="16" font-weight="700" fill="#0f172a">k8s-diag-agent 第三阶段：原生 OpenAI HTTP Tool Calling 诊断闭环</text>
+
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#16a34a"/>
+    </marker>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arr-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#ea580c"/>
+    </marker>
+  </defs>
+
+  <!-- Top entry & fallback -->
+  <rect x="54" y="54" width="330" height="58" rx="8" fill="#fefce8" stroke="#ca8a04" stroke-width="1.5"/>
+  <text x="219" y="77" text-anchor="middle" font-size="13" font-weight="700" fill="#713f12">Worker: syncPod(ctx, key, workerID)</text>
+  <text x="219" y="97" text-anchor="middle" font-size="11" fill="#854d0e">abnormalReason(pod) 命中异常 · 检查 c.llm</text>
+
+  <line x1="384" y1="83" x2="466" y2="83" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+  <text x="425" y="74" text-anchor="middle" font-size="10.5" fill="#475569">c.llm == nil</text>
+
+  <rect x="468" y="54" width="378" height="58" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+  <text x="657" y="77" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">降级模式：c.collectEvidence(ctx, pod, container)</text>
+  <text x="657" y="97" text-anchor="middle" font-size="11" fill="#475569">未配置 DIAG_MODEL 时回退第二阶段全量采集</text>
+
+  <line x1="219" y1="112" x2="219" y2="146" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arr-blue)"/>
+  <text x="229" y="133" font-size="10.5" font-weight="600" fill="#1d4ed8">c.llm != nil</text>
+
+  <!-- Outer diagnose container -->
+  <rect x="24" y="148" width="852" height="346" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="42" y="170" font-size="12" font-weight="700" fill="#334155">c.diagnose(parent, pod, container, reason) · 45s 超时隔离 · 独立 history (system + user 工单)</text>
+
+  <!-- Row 1 inside loop -->
+  <rect x="54" y="186" width="218" height="98" rx="8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="163" y="209" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1e3a8a">1. 轮次控制 (round 1..4)</text>
+  <text x="68" y="231" font-size="11" fill="#1e293b">• R1：tool_choice="required"</text>
+  <text x="68" y="250" font-size="11" fill="#1e293b">• R1~3：携带 3 个只读 tools</text>
+  <text x="68" y="269" font-size="11" fill="#1e293b">• R4：撤去 tools 催输出 JSON</text>
+
+  <line x1="272" y1="235" x2="306" y2="235" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arr-blue)"/>
+
+  <rect x="308" y="186" width="278" height="98" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="447" y="209" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1e3a8a">2. c.llm.chat(ctx, history, round)</text>
+  <text x="322" y="231" font-size="11" fill="#1e293b">• 标准库 net/http POST /chat/completions</text>
+  <text x="322" y="250" font-size="11" fill="#1e293b">• LimitReader(256KB+1) + 状态码截断报错</text>
+  <text x="322" y="269" font-size="11" fill="#1e293b">• 校验 Role / Finish / tool_calls 一致性</text>
+
+  <line x1="586" y1="235" x2="618" y2="235" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+
+  <rect x="620" y="186" width="226" height="98" rx="8" fill="#fefce8" stroke="#ca8a04" stroke-width="1.5"/>
+  <text x="733" y="209" text-anchor="middle" font-size="12.5" font-weight="700" fill="#713f12">3. 决策分支：reply.Calls</text>
+  <text x="634" y="231" font-size="11" fill="#1e293b">• len &gt; 0：预算检查并进工具循环</text>
+  <text x="634" y="250" font-size="11" fill="#1e293b">  （透传 ExtraContent 防丢签名）</text>
+  <text x="634" y="269" font-size="11" fill="#1e293b">• len == 0：跳出循环解析 JSON 结论</text>
+
+  <!-- Branch arrows -->
+  <path d="M 678 284 L 678 302 L 310 302 L 310 322" fill="none" stroke="#ea580c" stroke-width="1.5" marker-end="url(#arr-orange)"/>
+  <text x="494" y="297" text-anchor="middle" font-size="10.5" font-weight="600" fill="#c2410c">Calls &gt; 0（最多 4 次/轮）</text>
+
+  <line x1="760" y1="284" x2="760" y2="322" stroke="#16a34a" stroke-width="1.5" marker-end="url(#arr-green)"/>
+  <text x="770" y="308" font-size="10.5" font-weight="600" fill="#15803d">Calls == 0</text>
+
+  <!-- Row 2 Left: Tool execution -->
+  <rect x="54" y="324" width="510" height="154" rx="8" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+  <text x="309" y="347" text-anchor="middle" font-size="13" font-weight="700" fill="#9a3412">4. 本地工具调度：runTool + 回填 history</text>
+  <text x="70" y="369" font-size="11" fill="#1e293b">• ID 校验：call.Type == "function" 且 ID 非空，seen[call.ID] 防重复撞车</text>
+  <text x="70" y="389" font-size="11" fill="#1e293b">• 参数防线：map[string]json.RawMessage + args != nil + *bool 严格校验</text>
+  <text x="70" y="409" font-size="11" fill="#1e293b">• 权限隔离：Pod 与 Container 由 Worker 锁定，禁止模型传参越权</text>
+  <text x="70" y="429" font-size="11" fill="#1e293b">• 只读工具：pod_summary(缓存) / pod_events(UID) / pod_logs(+UID 复核)</text>
+  <text x="70" y="449" font-size="11" fill="#1e293b">• 回填上下文：成功 successes++；失败转 "tool error: ..." 以 role="tool" 追加</text>
+  <text x="70" y="467" font-size="11" font-weight="600" fill="#c2410c">• 携更新后的 history 进入 round + 1 继续推理</text>
+
+  <!-- Loop back arrow -->
+  <path d="M 54 401 L 38 401 L 38 235 L 52 235" fill="none" stroke="#ea580c" stroke-width="1.5" marker-end="url(#arr-orange)"/>
+
+  <!-- Row 2 Right: Final validation -->
+  <rect x="584" y="324" width="262" height="154" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="715" y="347" text-anchor="middle" font-size="13" font-weight="700" fill="#14532d">5. 终态校验与安全落地</text>
+  <text x="598" y="371" font-size="11" fill="#1e293b">• 证据门禁：successes &gt; 0</text>
+  <text x="598" y="392" font-size="11" fill="#1e293b">• JSON 解析：reply.Content → diagnosis</text>
+  <text x="598" y="413" font-size="11" fill="#1e293b">• 字段非空校验：</text>
+  <text x="610" y="432" font-size="11" fill="#1e293b">- RootCause / NextCheck 非空</text>
+  <text x="610" y="451" font-size="11" fill="#1e293b">- Evidence 非空且无空白项</text>
+  <text x="598" y="470" font-size="11" fill="#15803d">• 模型失败仅记 slog.Error，不卡队列</text>
+
+  <!-- Bottom output -->
+  <line x1="715" y1="478" x2="715" y2="508" stroke="#16a34a" stroke-width="1.5" marker-end="url(#arr-green)"/>
+
+  <rect x="54" y="510" width="792" height="52" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="450" y="532" text-anchor="middle" font-size="13" font-weight="700" fill="#14532d">结构化诊断输出：slog.Info("diagnosis complete", root_cause, evidence, next_check)</text>
+  <text x="450" y="551" text-anchor="middle" font-size="11" fill="#166534">输出中文根因结论 + 可溯源真实证据 + 下一步只读排查建议（或证据不足时诚实输出“根因未确认”）</text>
+</svg>

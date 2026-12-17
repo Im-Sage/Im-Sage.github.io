@@ -25,7 +25,8 @@ export default defineConfig({
         activeMatch: '^/k8s-agent/',
         items: [
           { text: 'client-go 控制器与异常诊断设计', link: '/k8s-agent/informer-workqueue' },
-          { text: '诊断现场采集：Pod Summary、Events 与末尾 Logs', link: '/k8s-agent/evidence-collector' }
+          { text: '诊断现场采集：Pod Summary、Events 与末尾 Logs', link: '/k8s-agent/evidence-collector' },
+          { text: '原生 HTTP Tool Calling 闭环：自主取证与推理', link: '/k8s-agent/openai-tool-calling' }
         ]
       }
     ],
@@ -61,6 +62,10 @@ export default defineConfig({
           {
             text: '5. 诊断现场采集：Pod Summary、Events 与末尾 Logs',
             link: '/k8s-agent/evidence-collector'
+          },
+          {
+            text: '6. 原生 HTTP Tool Calling 闭环：自主取证与推理',
+            link: '/k8s-agent/openai-tool-calling'
           }
         ]
       }

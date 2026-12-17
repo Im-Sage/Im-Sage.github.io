@@ -34,4 +34,8 @@ features:
     details: K8s Agent 第 5 篇：拆解 podSummary 缓存提取、podEvents 按 UID 分页与内存保护、podLogs 16KB 滑动窗口及实测日志复盘。
     link: /k8s-agent/evidence-collector
     linkText: 阅读第 5 篇
+  - title: 原生 HTTP Tool Calling 闭环：自主取证与推理
+    details: K8s Agent 第 6 篇：零第三方 SDK 实现 OpenAI 协议多轮工具调用闭环、防越权参数校验、podLogs UID 复核，以及 Gemini 3.5 实测与 thought_signature 排坑复盘。
+    link: /k8s-agent/openai-tool-calling
+    linkText: 阅读第 6 篇
 ---
