@@ -202,6 +202,55 @@ c.queue.AddAfter(key, delay)
 2. **区分“进程退出”与“单次诊断超时”**：
    `diagnose` 内部有独立的 `45s` 子 `context`。单次超时时父 `ctx.Err()` 仍为 `nil`，应走 `retryFault`；只有收到 `SIGINT`/`SIGTERM` 导致父 `ctx.Err() != nil` 时，才调用 `c.queue.Forget(key)` 清理计数并退出 Worker（符合 `workqueue` 契约，避免未来复用时残留脏计数）。
 
+### 6.3 面试深挖：退避时序下的 `until`、`Done()` 与 `Forget()`
+
+把 `Workqueue` 去重、延迟队列、限速器计数和业务防抖串在一起看，可以借助下面这个典型时序彻底理清：
+
+| 时间 | 事件 / 执行动作 | `NumRequeues(A)` |
+| :--- | :--- | :--- |
+| `0s` | Worker 1 诊断 Pod A，模型返回 `503`，`limiter.When(A)` 安排 `2s` 后重试 | `1` |
+| `0.5s` | Pod A 状态更新，Informer `UpdateFunc` 调用普通 `queue.Add(A)` 立即入队 | `1` |
+| `0.6s` | Worker 2 通过 `Get()` 取出 Pod A，命中 `now < until`，跳过诊断并执行 `Done(A)` | `1` |
+| `2s` | 原先安排的延迟重试到达，执行第二次诊断，模型再次返回 `503` | `1` |
+| `2s` 后 | 第二次诊断失败，按指数退避安排 **`4s`** 后重试 | `2` |
+
+#### 1. 已经有了限速队列，为什么还要维护 `faultState.until`？
+
+**因为 `AddAfter()` 只能控制自己安排的延迟投递，无法阻止其他路径调用普通的 `queue.Add()`。**
+
+控制器里同时存在**两条独立的任务入队路径**：
+
+![两条独立入队路径汇入普通工作队列：Add 立即入队 vs AddAfter 延迟入队](/images/diag-agent-dual-enqueue.jpg)
+
+如果没有 `faultState.until`，Worker 2 在 `0.6s` 拿到普通 `Add(A)` 投递的任务时，就会立刻再次请求大模型，直接绕过原本设计的 `2s` 退避。两个组件的职责可以用一句话概括：
+
+> **`AddAfter` 决定什么时候再次投递任务，`faultState.until` 决定什么时候允许真正执行诊断。**
+
+#### 2. `0.6s` 跳过诊断后，为什么必须执行 `Done(A)`？
+
+假设 Worker 2 在 `0.6s` 直接 `return`，却忘了执行 `Done(A)`：
+
+- **此时内部状态**：`queue` 为空、`dirty` 为空，但 **`processing` 集合里还躺着 `A`**。
+- **到了第 `2s`**：延迟队列到期执行 `Add(A)`。由于 `A` 仍在 `processing` 中，`Workqueue` 只会把 `A` 记入 `dirty`，**不会放入普通队列**：
+
+| 数据结构 | `0.6s` 漏调 `Done(A)` 后 | `2s` 延迟重试到达后 |
+| :--- | :--- | :--- |
+| `queue` | 空 | 空 |
+| `dirty` | 空 | `A` |
+| `processing` | `A` | `A` |
+
+而 Worker 2 早已退出本次处理，再也没有人负责调用对应的 `Done(A)`。最终结果是 **`A` 在当前控制器进程内永久卡死**，后续即使 Pod A 再更新一万次也无法被消费。这就是为什么必须在 `Get()` 成功后立刻写下：
+
+```go
+defer c.queue.Done(key)
+```
+
+#### 3. 为什么绝对不能在 `0.6s` 执行 `Forget(A)`？
+
+限速器的失败计数只能在**诊断成功**、**达到最大重试次数（进入 `exhausted`）**或**对象删除 / 更换新故障 / 进程退出**时清零。
+
+如果在 `0.6s` 跳过任务时误调用了 `Forget(A)`，`NumRequeues(A)` 会从 `1` 被归零；到了 `2s` 第二次失败时，`delay` 会退回最初的 `2s` 而不是指数递增到 `4s`。**长期运行下，只要 Pod 更新频繁且模型持续报错，每次重试都会被不断清零，导致永远无法触达 `maxRetries`，退化成无限重试并持续高频打爆上游大模型。**
+
 ---
 
 ## 7. 可选通用 JSON Webhook：诊断与通知解耦
