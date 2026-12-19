@@ -38,4 +38,8 @@ features:
     details: K8s Agent 第 6 篇：零第三方 SDK 实现 OpenAI 协议多轮工具调用闭环、防越权参数校验、podLogs UID 复核，以及 Gemini 3.5 实测与 thought_signature 排坑复盘。
     link: /k8s-agent/openai-tool-calling
     linkText: 阅读第 6 篇
+  - title: 故障归类、冷却去重、指数退避重试与 Webhook 闭环
+    details: K8s Agent 第 7 篇：基于 fault 指纹归一化防跳变去重、DeleteFunc 墓碑清理与串行化防护、2m 冷却与有上限指数退避重试、Webhook 解耦通知，以及 Day 4 冒烟测试与 qwen4-max 实测复盘。
+    link: /k8s-agent/cooldown-retry-webhook
+    linkText: 阅读第 7 篇
 ---

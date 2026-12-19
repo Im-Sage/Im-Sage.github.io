@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 620" width="920" height="620" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">
+  <rect width="920" height="620" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="460" y="34" text-anchor="middle" font-size="16" font-weight="700" fill="#0f172a">k8s-diag-agent 第四阶段：故障归类、冷却去重、指数退避重试与 Webhook 闭环</text>
+
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#16a34a"/>
+    </marker>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arr-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#ea580c"/>
+    </marker>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+    </marker>
+  </defs>
+
+  <!-- Row 1: Event ingestion -->
+  <rect x="36" y="54" width="276" height="62" rx="8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="174" y="77" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1e3a8a">Informer 事件回调（增 / 改 / 删）</text>
+  <text x="174" y="98" text-anchor="middle" font-size="11" fill="#1e293b">AddFunc / UpdateFunc / DeleteFunc</text>
+
+  <line x1="312" y1="85" x2="346" y2="85" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arr-blue)"/>
+
+  <rect x="348" y="54" width="286" height="62" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="491" y="77" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1e3a8a">enqueue(obj) 统一提取 Key</text>
+  <text x="491" y="98" text-anchor="middle" font-size="11" fill="#1e293b">DeletionHandlingMetaNamespaceKeyFunc</text>
+
+  <line x1="634" y1="85" x2="668" y2="85" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arr-blue)"/>
+
+  <rect x="670" y="54" width="214" height="62" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+  <text x="777" y="77" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">Workqueue（按 key 串行）</text>
+  <text x="777" y="98" text-anchor="middle" font-size="11" fill="#475569">避免诊断回写与删除清理竞态</text>
+
+  <!-- Arrow into syncPod container -->
+  <path d="M 777 116 L 777 132 L 180 132 L 180 148" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+
+  <!-- Outer syncPod container -->
+  <rect x="24" y="150" width="872" height="444" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="42" y="172" font-size="12" font-weight="700" fill="#334155">Worker: syncPod(ctx, key, workerID) · processNextItem 仅负责 Get / Done / 退出检测</text>
+
+  <!-- Row 2: Cache & state checks -->
+  <rect x="44" y="188" width="262" height="90" rx="8" fill="#fefce8" stroke="#ca8a04" stroke-width="1.5"/>
+  <text x="175" y="211" text-anchor="middle" font-size="12.5" font-weight="700" fill="#713f12">1. 缓存校验与清理入口</text>
+  <text x="58" y="232" font-size="11" fill="#1e293b">• !exists 或 DeletionTimestamp != nil</text>
+  <text x="58" y="250" font-size="11" fill="#1e293b">• previous.uid != pod.UID（同名重建）</text>
+  <text x="58" y="268" font-size="11" fill="#854d0e">→ clearState(key) + Forget(key)</text>
+
+  <line x1="306" y1="233" x2="338" y2="233" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+
+  <rect x="340" y="188" width="264" height="90" rx="8" fill="#fefce8" stroke="#ca8a04" stroke-width="1.5"/>
+  <text x="472" y="211" text-anchor="middle" font-size="12.5" font-weight="700" fill="#713f12">2. abnormalReason 故障归类</text>
+  <text x="354" y="232" font-size="11" fill="#1e293b">• ImagePullBackOff/ErrImagePull → ImagePull</text>
+  <text x="354" y="250" font-size="11" fill="#1e293b">• CrashLoop/exit!=0 → ContainerCrash</text>
+  <text x="354" y="268" font-size="11" fill="#1e293b">• OOM 各阶段（含退避期）→ OOMKilled</text>
+
+  <line x1="604" y1="233" x2="636" y2="233" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+
+  <rect x="638" y="188" width="238" height="90" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+  <text x="757" y="211" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">无异常分支 (reason == "")</text>
+  <text x="652" y="233" font-size="11" fill="#1e293b">• 未到期：保留状态防抖穿透</text>
+  <text x="652" y="252" font-size="11" fill="#1e293b">• 已到期：clearState(key) 回收</text>
+  <text x="652" y="270" font-size="11" fill="#475569">→ 直接 return</text>
+
+  <!-- Down from step 2 to step 3 -->
+  <path d="M 472 278 L 472 296 L 200 296 L 200 314" fill="none" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arr-blue)"/>
+  <text x="336" y="291" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1d4ed8">fault{uid, container, group}</text>
+
+  <!-- Row 3: Cooldown gate & Diagnose -->
+  <rect x="44" y="316" width="312" height="96" rx="8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="200" y="339" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1e3a8a">3. 状态门禁：c.states (sync.Map)</text>
+  <text x="58" y="360" font-size="11" fill="#1e293b">• 同故障且 now &lt; until：</text>
+  <text x="68" y="378" font-size="11" font-weight="600" fill="#1d4ed8">diagnosis skipped (cooldown/retry/exhausted)</text>
+  <text x="58" y="398" font-size="11" fill="#1e293b">• 新故障或 mode != "retry" 才 Forget 重置</text>
+
+  <line x1="356" y1="364" x2="394" y2="364" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arr-blue)"/>
+  <text x="375" y="355" text-anchor="middle" font-size="10" font-weight="600" fill="#1d4ed8">放行</text>
+
+  <rect x="396" y="316" width="246" height="96" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="519" y="339" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1e3a8a">4. 执行诊断 / 采集</text>
+  <text x="410" y="361" font-size="11" fill="#1e293b">• c.llm == nil：collectEvidence</text>
+  <text x="410" y="380" font-size="11" fill="#1e293b">• c.llm != nil：c.diagnose (45s)</text>
+  <text x="410" y="399" font-size="11" fill="#475569">  (qwen4-max 设 enable_thinking=false)</text>
+
+  <!-- Cancel branch to the right -->
+  <line x1="642" y1="364" x2="676" y2="364" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr)"/>
+  <text x="659" y="355" text-anchor="middle" font-size="10" fill="#475569">取消</text>
+
+  <rect x="678" y="316" width="198" height="96" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+  <text x="777" y="344" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">进程退出分支</text>
+  <text x="777" y="366" text-anchor="middle" font-size="11" fill="#1e293b">ctx.Err() != nil</text>
+  <text x="777" y="386" text-anchor="middle" font-size="11" fill="#475569">Forget(key) · 停止重试</text>
+
+  <!-- Branch arrows from diagnose to row 4 -->
+  <path d="M 465 412 L 465 432 L 245 432 L 245 450" fill="none" stroke="#16a34a" stroke-width="1.5" marker-end="url(#arr-green)"/>
+  <text x="355" y="427" text-anchor="middle" font-size="10.5" font-weight="600" fill="#15803d">诊断成功 (err == nil)</text>
+
+  <path d="M 565 412 L 565 432 L 660 432 L 660 450" fill="none" stroke="#ea580c" stroke-width="1.5" marker-end="url(#arr-orange)"/>
+  <text x="615" y="427" text-anchor="middle" font-size="10.5" font-weight="600" fill="#c2410c">失败 (err != nil)</text>
+
+  <!-- Row 4 Left: Success + Cooldown + Webhook -->
+  <rect x="44" y="452" width="402" height="122" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="245" y="476" text-anchor="middle" font-size="13" font-weight="700" fill="#14532d">5A. finishFault(..., "cooldown") + Webhook</text>
+  <text x="60" y="498" font-size="11" fill="#1e293b">• 从诊断完成时间起算 2m 冷却，同时 Forget(key) 清零计数</text>
+  <text x="60" y="518" font-size="11" fill="#1e293b">• 打印 diagnosis complete（root_cause / evidence / next_check）</text>
+  <text x="60" y="538" font-size="11" fill="#1e293b">• 可选 POST DIAG_WEBHOOK_URL（3s 超时 · 排空响应体复用连接）</text>
+  <text x="60" y="558" font-size="11" font-weight="600" fill="#15803d">• Webhook 失败仅记日志，不触发 retryFault，避免重复烧 Token</text>
+
+  <!-- Row 4 Right: Bounded exponential backoff retry -->
+  <rect x="472" y="452" width="404" height="122" rx="8" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+  <text x="674" y="476" text-anchor="middle" font-size="13" font-weight="700" fill="#9a3412">5B. retryFault：有上限指数退避 (maxRetries = 3)</text>
+  <text x="488" y="498" font-size="11" fill="#1e293b">• retries &lt; 3：delay := limiter.When(key)（2s → 4s → 8s，计数 +1）</text>
+  <text x="488" y="518" font-size="11" fill="#1e293b">  写入 mode="retry", until=now+delay，再 queue.AddAfter(key, delay)</text>
+  <text x="488" y="538" font-size="11" fill="#1e293b">  Worker 立即释放继续处理其他 Pod，不阻塞原地 sleep</text>
+  <text x="488" y="558" font-size="11" font-weight="600" fill="#dc2626">• retries &gt;= 3：finishFault(..., "exhausted") 清零并熔断冷却 2m</text>
+
+  <!-- Loop back arrow from retry to workqueue -->
+  <path d="M 876 514 L 904 514 L 904 85 L 886 85" fill="none" stroke="#ea580c" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#arr-orange)"/>
+  <text x="900" y="295" text-anchor="middle" font-size="10" font-weight="600" fill="#c2410c" transform="rotate(-90 900 295)">AddAfter 到期重新入队</text>
+</svg>

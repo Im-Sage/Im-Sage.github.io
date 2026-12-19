@@ -26,7 +26,8 @@ export default defineConfig({
         items: [
           { text: 'client-go 控制器与异常诊断设计', link: '/k8s-agent/informer-workqueue' },
           { text: '诊断现场采集：Pod Summary、Events 与末尾 Logs', link: '/k8s-agent/evidence-collector' },
-          { text: '原生 HTTP Tool Calling 闭环：自主取证与推理', link: '/k8s-agent/openai-tool-calling' }
+          { text: '原生 HTTP Tool Calling 闭环：自主取证与推理', link: '/k8s-agent/openai-tool-calling' },
+          { text: '故障归类、冷却去重、指数退避重试与 Webhook 闭环', link: '/k8s-agent/cooldown-retry-webhook' }
         ]
       }
     ],
@@ -66,6 +67,10 @@ export default defineConfig({
           {
             text: '6. 原生 HTTP Tool Calling 闭环：自主取证与推理',
             link: '/k8s-agent/openai-tool-calling'
+          },
+          {
+            text: '7. 故障归类、冷却去重、指数退避重试与 Webhook 闭环',
+            link: '/k8s-agent/cooldown-retry-webhook'
           }
         ]
       }
