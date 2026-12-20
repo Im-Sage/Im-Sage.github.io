@@ -114,7 +114,39 @@ func (c *Controller) enqueue(obj interface{}) {
 > [!NOTE]
 > `cache.DeletedFinalStateUnknown` **只会出现在 `DeleteFunc` 回调的参数里**，不会存进 `Indexer`。从 `c.indexer.GetByKey(key)` 读取已删除的 Pod 时，返回的直接是 `exists == false`。
 
-### 4.2 为什么 Pod 都删了，`DeleteFunc` 还要把 `key` 入队？
+### 4.2 常见易混点：怎么识别墓碑对象？需要旧对象 `d.Obj` 吗？
+
+初学 `client-go` 时很容易把“墓碑对象”和 `exists == false` 混在一起，这里拆成三个具体问题一次理清：
+
+1. **怎么判断一个对象是不是墓碑对象？**  
+   “墓碑对象（Tombstone）”就是 `cache.DeletedFinalStateUnknown` 的俗称。`client-go` 在 Watch 断联重连、重新全量 `List` 时对「旧缓存 `key`」和「新 `List` `key`」做差集，发现消失的对象后才专门构造这个类型传给 `DeleteFunc`。  
+   因此你的代码里不用自己写判断逻辑——`DeletionHandlingMetaNamespaceKeyFunc` 内部直接用 Go 的**值类型断言**（注意不带 `*`）识别它：
+   ```go
+   func DeletionHandlingMetaNamespaceKeyFunc(obj interface{}) (string, error) {
+   	if d, ok := obj.(DeletedFinalStateUnknown); ok {
+   		return d.Key, nil
+   	}
+   	return MetaNamespaceKeyFunc(obj)
+   }
+   ```
+   当 `ok == true` 时，`obj` 盒子里的真实类型就是 `DeletedFinalStateUnknown`（墓碑对象），直接取 `d.Key`。
+
+2. **`exists == false` 就代表收到了墓碑对象吗？**  
+   **不是。** 这是两个不同阶段的概念：`enqueue(obj)` 只负责提取 `key` 入队，并不查 `Indexer`；`exists == false` 是后面 Worker 在 `syncPod` 中调用 `c.indexer.GetByKey(key)` 才得到的查询结果。
+
+   | `enqueue(obj)` 的入参来源 | `enqueue` 怎么提取 `key` | 之后 Worker 在 `syncPod` 查 `Indexer` |
+   | :--- | :--- | :--- |
+   | 正常在线删除：`*corev1.Pod` | 走 `MetaNamespaceKeyFunc` 读 `Namespace/Name` | `exists == false` → `clearState(key)` |
+   | 断联重连删除：**墓碑对象** `DeletedFinalStateUnknown` | 断言命中，直接读 `d.Key` | `exists == false` → `clearState(key)` |
+   | 更新事件排队期间 Pod 刚好被删：`*corev1.Pod` | 走 `MetaNamespaceKeyFunc` 读 `Namespace/Name` | `exists == false` → `clearState(key)` |
+
+   简单记：**墓碑对象是入口问题**（保证 `enqueue` 不报错丢事件），**`exists == false` 是出口问题**（保证缓存没了就统一清理状态）。
+
+3. **需要解包里面的旧对象 `d.Obj` 吗？**  
+   **在本项目里不需要。** `c.states` 表的键和 `c.queue.Forget(key)` 的参数都是字符串 `key`（`namespace/name`），只要知道“谁被删了”，直接读 `d.Key` 最简单也最安全。  
+   只有当删除回调必须读取 Pod 具体字段时——比如去重表改用 `pod.UID` 当键，或者要读取 `PodIP` / `Annotations` 去清理负载均衡、云盘等外部资源——才需要解包 `d.Obj`（并且必须防范 `d.Obj` 可能过时或为 `nil`）。
+
+### 4.3 为什么 Pod 都删了，`DeleteFunc` 还要把 `key` 入队？
 
 假设 Worker 1 正在为 `default/web-1` 跑 `c.diagnose`（耗时 10 秒），第 3 秒时用户执行了 `kubectl delete pod web-1`：
 - **错误做法（回调里直接删 `states`）**：第 3 秒删了个空（诊断还没结束、还没写入），第 10 秒 Worker 诊断完成又执行 `c.states.Store("default/web-1", ...)`，导致**已删除 Pod 的记录被重新写回表里、永远残留**。
