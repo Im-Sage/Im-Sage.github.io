@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 580" width="920" height="580" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">
+  <rect width="920" height="580" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="460" y="34" text-anchor="middle" font-size="16" font-weight="700" fill="#0f172a">k8s-diag-agent 第五阶段：自动化测试、容器化 CI 与集群内 RBAC 交付</text>
+
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#16a34a"/>
+    </marker>
+    <marker id="arr-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#ea580c"/>
+    </marker>
+  </defs>
+
+  <!-- Band 1: Automated Testing & DelayingQueue Bug Fix -->
+  <rect x="24" y="54" width="872" height="132" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="42" y="75" font-size="12" font-weight="700" fill="#334155">1. 确定性离线测试与竞态修复（controller.go / controller_test.go / llm_test.go / day4_smoke_test.go）</text>
+
+  <rect x="44" y="90" width="200" height="78" rx="8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="144" y="112" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">规则与状态门禁</text>
+  <text x="58" y="132" font-size="10.5" fill="#1e293b">• TestAbnormalReason</text>
+  <text x="58" y="148" font-size="10.5" fill="#1e293b">• TestPodLevelFailure</text>
+  <text x="58" y="162" font-size="10" fill="#475569">• TestCooldown (fake.Clientset)</text>
+
+  <rect x="260" y="90" width="214" height="78" rx="8" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+  <text x="367" y="112" text-anchor="middle" font-size="12" font-weight="700" fill="#9a3412">延迟队列提前唤醒补排</text>
+  <text x="274" y="132" font-size="10.5" fill="#1e293b">• TestRetryEarlyWakeup</text>
+  <text x="274" y="148" font-size="10.5" fill="#1e293b">• testing/synctest 虚拟时钟</text>
+  <text x="274" y="162" font-size="10" fill="#c2410c">• 防旧 1s 任务吞掉新 2s 重试</text>
+
+  <rect x="490" y="90" width="196" height="78" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="588" y="112" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">工具循环契约测试</text>
+  <text x="504" y="132" font-size="10.5" fill="#1e293b">• TestToolLoop (httptest)</text>
+  <text x="504" y="148" font-size="10.5" fill="#1e293b">• 保留 ExtraContent 签名</text>
+  <text x="504" y="162" font-size="10" fill="#475569">• 重复 ID / 越界轮次 / JSON 校验</text>
+
+  <rect x="702" y="90" width="174" height="78" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="789" y="112" text-anchor="middle" font-size="12" font-weight="700" fill="#14532d">端到端离线冒烟</text>
+  <text x="716" y="132" font-size="10.5" fill="#1e293b">• TestDay4Smoke</text>
+  <text x="716" y="148" font-size="10.5" fill="#1e293b">• 2s→4s→8s 耗尽与冷却</text>
+  <text x="716" y="162" font-size="10" fill="#15803d">• 墓碑对象清理验证</text>
+
+  <!-- Arrow down from Band 1 to Band 2 -->
+  <line x1="460" y1="186" x2="460" y2="206" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+
+  <!-- Band 2: Container Build & GitHub Actions CI -->
+  <rect x="24" y="208" width="872" height="154" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="42" y="229" font-size="12" font-weight="700" fill="#334155">2. 多阶段 scratch 镜像与 GitHub Actions CI（Dockerfile / .dockerignore / .github/workflows/ci.yaml）</text>
+
+  <rect x="44" y="244" width="178" height="100" rx="8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="133" y="266" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">Stage 1: source</text>
+  <text x="58" y="286" font-size="10.5" fill="#1e293b">golang:1.26-bookworm</text>
+  <text x="58" y="303" font-size="10" fill="#1d4ed8">ARG GOPROXY (默认官方)</text>
+  <text x="58" y="319" font-size="10" fill="#475569">先 COPY go.mod/sum</text>
+  <text x="58" y="334" font-size="10" fill="#475569">再 go mod download</text>
+
+  <line x1="222" y1="294" x2="248" y2="294" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arr-blue)"/>
+
+  <rect x="250" y="244" width="184" height="100" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="342" y="266" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">Stage 2: builder</text>
+  <text x="264" y="286" font-size="10.5" fill="#1e293b">CGO_ENABLED=0</text>
+  <text x="264" y="303" font-size="10.5" fill="#1e293b">GOOS=linux go build</text>
+  <text x="264" y="319" font-size="10" fill="#475569">-mod=readonly -trimpath</text>
+  <text x="264" y="334" font-size="10" fill="#475569">-ldflags="-s -w"</text>
+
+  <line x1="434" y1="294" x2="460" y2="294" stroke="#16a34a" stroke-width="1.5" marker-end="url(#arr-green)"/>
+
+  <rect x="462" y="244" width="188" height="100" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="556" y="266" text-anchor="middle" font-size="12" font-weight="700" fill="#14532d">Stage 3: scratch</text>
+  <text x="476" y="286" font-size="10.5" fill="#1e293b">• /k8s-diag-agent</text>
+  <text x="476" y="303" font-size="10.5" fill="#1e293b">• ca-certificates.crt</text>
+  <text x="476" y="319" font-size="10" font-weight="600" fill="#15803d">• USER 65532:65532</text>
+  <text x="476" y="334" font-size="10" fill="#475569">• ENTRYPOINT (exec PID 1)</text>
+
+  <rect x="668" y="244" width="208" height="100" rx="8" fill="#fefce8" stroke="#ca8a04" stroke-width="1.5"/>
+  <text x="772" y="266" text-anchor="middle" font-size="12" font-weight="700" fill="#713f12">GitHub Actions (ci.yaml)</text>
+  <text x="682" y="285" font-size="10" fill="#1e293b">• mod verify / tidy -diff</text>
+  <text x="682" y="301" font-size="10" fill="#1e293b">• gofmt -l . / go vet ./...</text>
+  <text x="682" y="317" font-size="10" fill="#1e293b">• go test -race -count=1</text>
+  <text x="682" y="333" font-size="10" font-weight="600" fill="#854d0e">• inspect User == 65532:65532</text>
+
+  <!-- Arrow down from Band 2 to Band 3 -->
+  <line x1="556" y1="362" x2="556" y2="382" stroke="#16a34a" stroke-width="1.5" marker-end="url(#arr-green)"/>
+  <text x="638" y="376" font-size="10" font-weight="600" fill="#15803d">image: k8s-diag-agent:day5（待导入 kind 验证）</text>
+
+  <!-- Band 3: Kubernetes Deployment, Auth & Minimal RBAC -->
+  <rect x="24" y="384" width="872" height="172" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="42" y="405" font-size="12" font-weight="700" fill="#334155">3. 集群内认证、最小只读 RBAC 与 Deployment 托管（deploy/agent.yaml · namespace: cloudtask-dev）</text>
+
+  <rect x="44" y="422" width="256" height="114" rx="8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="172" y="444" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1e3a8a">Deployment (托管 Pod)</text>
+  <text x="58" y="464" font-size="10.5" fill="#1e293b">• replicas: 1 · strategy: Recreate</text>
+  <text x="58" y="481" font-size="10.5" fill="#1e293b">• args: -in-cluster=true</text>
+  <text x="58" y="497" font-size="10.5" fill="#1e293b">  -namespace=$(POD_NAMESPACE)</text>
+  <text x="58" y="513" font-size="10" fill="#475569">• 65532 · readOnlyFS · drop ALL</text>
+  <text x="58" y="528" font-size="10" fill="#475569">• Secret k8s-diag-agent-llm (optional)</text>
+
+  <line x1="300" y1="479" x2="334" y2="479" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arr-blue)"/>
+  <text x="317" y="471" text-anchor="middle" font-size="9.5" fill="#1d4ed8">挂载</text>
+
+  <rect x="336" y="422" width="174" height="114" rx="8" fill="#fefce8" stroke="#ca8a04" stroke-width="1.5"/>
+  <text x="423" y="444" text-anchor="middle" font-size="12.5" font-weight="700" fill="#713f12">ServiceAccount</text>
+  <text x="423" y="463" text-anchor="middle" font-size="10" fill="#854d0e">我是谁（认证）</text>
+  <text x="350" y="485" font-size="10.5" fill="#1e293b">• token (JWT 轮转)</text>
+  <text x="350" y="502" font-size="10.5" fill="#1e293b">• ca.crt (校验 API)</text>
+  <text x="350" y="520" font-size="10" fill="#475569">→ rest.InClusterConfig()</text>
+
+  <line x1="510" y1="479" x2="544" y2="479" stroke="#ea580c" stroke-width="1.5" marker-start="url(#arr-orange)"/>
+
+  <rect x="546" y="422" width="128" height="114" rx="8" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+  <text x="610" y="444" text-anchor="middle" font-size="12.5" font-weight="700" fill="#9a3412">RoleBinding</text>
+  <text x="610" y="463" text-anchor="middle" font-size="10" fill="#c2410c">授权桥梁</text>
+  <text x="610" y="488" text-anchor="middle" font-size="10" fill="#1e293b">subjects → SA</text>
+  <text x="610" y="508" text-anchor="middle" font-size="10" fill="#1e293b">roleRef → Role</text>
+
+  <line x1="674" y1="479" x2="704" y2="479" stroke="#16a34a" stroke-width="1.5" marker-end="url(#arr-green)"/>
+
+  <rect x="706" y="422" width="170" height="114" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="791" y="444" text-anchor="middle" font-size="12.5" font-weight="700" fill="#14532d">Role（最小只读）</text>
+  <text x="791" y="463" text-anchor="middle" font-size="10" fill="#15803d">能做什么（鉴权）</text>
+  <text x="718" y="485" font-size="10.5" fill="#1e293b">• pods: get/list/watch</text>
+  <text x="718" y="502" font-size="10.5" fill="#1e293b">• pods/log: get</text>
+  <text x="718" y="520" font-size="10.5" fill="#1e293b">• events: list</text>
+</svg>

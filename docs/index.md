@@ -42,4 +42,8 @@ features:
     details: K8s Agent 第 7 篇：基于 fault 指纹归一化防跳变去重、DeleteFunc 墓碑清理与串行化防护、2m 冷却与有上限指数退避重试、Webhook 解耦通知，以及 Day 4 冒烟测试与 qwen4-max 实测复盘。
     link: /k8s-agent/cooldown-retry-webhook
     linkText: 阅读第 7 篇
+  - title: 自动化测试、集群内认证、最小 RBAC 与容器化 CI 闭环
+    details: K8s Agent 第 8 篇：修复 delayingQueue 早期唤醒吞重试竞态、补齐 controller/llm 离线测试（含 testing/synctest）、支持 InClusterConfig 与最小只读 RBAC，完成 scratch 多阶段镜像、GitHub Actions CI 及部署排坑复盘。
+    link: /k8s-agent/testing-rbac-ci
+    linkText: 阅读第 8 篇
 ---
