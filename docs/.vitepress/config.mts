@@ -28,7 +28,8 @@ export default defineConfig({
           { text: '诊断现场采集：Pod Summary、Events 与末尾 Logs', link: '/k8s-agent/evidence-collector' },
           { text: '原生 HTTP Tool Calling 闭环：自主取证与推理', link: '/k8s-agent/openai-tool-calling' },
           { text: '故障归类、冷却去重、指数退避重试与 Webhook 闭环', link: '/k8s-agent/cooldown-retry-webhook' },
-          { text: '自动化测试、集群内认证、最小 RBAC 与容器化 CI 闭环', link: '/k8s-agent/testing-rbac-ci' }
+          { text: '自动化测试、集群内认证、最小 RBAC 与容器化 CI 闭环', link: '/k8s-agent/testing-rbac-ci' },
+          { text: '双项目联动演练：CloudTask 隔离故障注入与集群内全链路闭环', link: '/k8s-agent/dual-project-drill' }
         ]
       }
     ],
@@ -76,6 +77,10 @@ export default defineConfig({
           {
             text: '8. 自动化测试、集群内认证、最小 RBAC 与容器化 CI 闭环',
             link: '/k8s-agent/testing-rbac-ci'
+          },
+          {
+            text: '9. 双项目联动演练：CloudTask 隔离故障注入与集群内全链路闭环',
+            link: '/k8s-agent/dual-project-drill'
           }
         ]
       }

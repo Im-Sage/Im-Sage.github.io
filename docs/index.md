@@ -46,4 +46,8 @@ features:
     details: K8s Agent 第 8 篇：修复 delayingQueue 早期唤醒吞重试竞态、补齐 controller/llm 离线测试（含 testing/synctest）、支持 InClusterConfig 与最小只读 RBAC，完成 scratch 多阶段镜像、GitHub Actions CI 及部署排坑复盘。
     link: /k8s-agent/testing-rbac-ci
     linkText: 阅读第 8 篇
+  - title: 双项目联动演练：CloudTask 隔离故障注入与集群内全链路闭环
+    details: K8s Agent 第 9 篇：排查 Windows 排除端口段并无损恢复 kind 访问、实测最小只读 RBAC 边界，完成 batch/v1 Job 隔离故障注入、401 排坑与 qwen4-max 两轮 Tool Calling 闭环，并附基于真实日志的 Informer/DeltaFIFO/Workqueue/Cooldown 综合面试验收。
+    link: /k8s-agent/dual-project-drill
+    linkText: 阅读第 9 篇
 ---

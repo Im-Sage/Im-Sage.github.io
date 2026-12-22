@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 610" width="920" height="610" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">
+  <rect width="920" height="610" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="460" y="34" text-anchor="middle" font-size="16" font-weight="700" fill="#0f172a">双项目联动演练：kind-cloudtask-dev ↔ k8s-diag-agent ↔ qwen4-max 全链路</text>
+
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#16a34a"/>
+    </marker>
+    <marker id="arr-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#ea580c"/>
+    </marker>
+  </defs>
+
+  <!-- Host Layer -->
+  <rect x="24" y="54" width="230" height="106" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="139" y="75" text-anchor="middle" font-size="12" font-weight="700" fill="#334155">宿主机（Windows）</text>
+  <rect x="42" y="88" width="194" height="56" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="139" y="110" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">kubectl / 演练脚本</text>
+  <text x="139" y="128" text-anchor="middle" font-size="10" fill="#475569">https://127.0.0.1:16443</text>
+
+  <!-- socat Proxy -->
+  <rect x="294" y="70" width="206" height="74" rx="10" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+  <text x="397" y="96" text-anchor="middle" font-size="12" font-weight="700" fill="#9a3412">kind-apiserver-proxy</text>
+  <text x="397" y="115" text-anchor="middle" font-size="10" fill="#c2410c">alpine/socat（避开 57307-57406）</text>
+  <text x="397" y="131" text-anchor="middle" font-size="10" fill="#475569">16443 → control-plane:6443</text>
+
+  <!-- Arrow Host -> Proxy -->
+  <line x1="254" y1="107" x2="292" y2="107" stroke="#ea580c" stroke-width="1.8" marker-end="url(#arr-orange)"/>
+
+  <!-- Cluster Outer Container -->
+  <rect x="24" y="182" width="872" height="316" rx="12" fill="#f8fafc" stroke="#64748b" stroke-width="1.6"/>
+  <text x="42" y="204" font-size="12.5" font-weight="700" fill="#1e293b">kind · cloudtask-dev（命名空间：cloudtask-dev | 节点：control-plane + worker 均 Ready）</text>
+
+  <!-- CloudTask Business Pods -->
+  <rect x="44" y="220" width="222" height="84" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="155" y="244" text-anchor="middle" font-size="12" font-weight="700" fill="#166534">原有业务 Pod（零影响）</text>
+  <text x="60" y="265" font-size="10.5" fill="#1e293b">• cloudtask-api × 3 (Running)</text>
+  <text x="60" y="282" font-size="10.5" fill="#1e293b">• postgres-0 / redis (Running)</text>
+  <text x="60" y="296" font-size="9.5" fill="#15803d">Service 选择器与演练标签隔离</text>
+
+  <!-- Drill Job Pod -->
+  <rect x="288" y="220" width="246" height="84" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+  <text x="411" y="244" text-anchor="middle" font-size="12" font-weight="700" fill="#991b1b">故障演练 Job（batch/v1）</text>
+  <text x="304" y="265" font-size="10.5" fill="#1e293b">• cloudtask-api-day6-27f91c5d</text>
+  <text x="304" y="282" font-size="10.5" fill="#b91c1c">• env 覆盖 PG_MAX_CONNS</text>
+  <text x="304" y="296" font-size="9.5" fill="#7f1d1d">exit=1 / OnFailure / TTL 120s</text>
+
+  <!-- API Server -->
+  <rect x="594" y="220" width="280" height="84" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+  <text x="734" y="246" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1e3a8a">Kubernetes API Server</text>
+  <text x="734" y="267" text-anchor="middle" font-size="10.5" fill="#334155">172.18.0.3:6443（集群内直连）</text>
+  <text x="734" y="286" text-anchor="middle" font-size="10" fill="#475569">RBAC 鉴权 + Pod Status / Events / Logs</text>
+
+  <!-- Arrow Proxy -> API Server -->
+  <path d="M 500 107 L 734 107 L 734 218" fill="none" stroke="#ea580c" stroke-width="1.8" marker-end="url(#arr-orange)"/>
+  <text x="615" y="99" text-anchor="middle" font-size="10" fill="#9a3412">docker network: kind</text>
+
+  <!-- Arrow Drill -> API Server -->
+  <line x1="534" y1="262" x2="592" y2="262" stroke="#475569" stroke-width="1.6" marker-end="url(#arr)"/>
+  <text x="563" y="253" text-anchor="middle" font-size="9.5" fill="#475569">kubelet</text>
+  <text x="563" y="277" text-anchor="middle" font-size="9.5" fill="#475569">上报状态</text>
+
+  <!-- Agent Box -->
+  <rect x="44" y="338" width="830" height="142" rx="10" fill="#ffffff" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="62" y="360" font-size="12" font-weight="700" fill="#1d4ed8">k8s-diag-agent Pod（image: k8s-diag-agent:day5 | -in-cluster=true | UID 65532 | 只读 RBAC）</text>
+
+  <!-- Inner Agent pipeline -->
+  <rect x="64" y="378" width="132" height="58" rx="8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.4"/>
+  <text x="130" y="403" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e3a8a">SharedInformer</text>
+  <text x="130" y="421" text-anchor="middle" font-size="10" fill="#475569">Indexer 本地缓存</text>
+
+  <rect x="220" y="378" width="132" height="58" rx="8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.4"/>
+  <text x="286" y="403" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e3a8a">Workqueue</text>
+  <text x="286" y="421" text-anchor="middle" font-size="9.5" fill="#475569">queue / dirty / processing</text>
+
+  <rect x="376" y="378" width="132" height="58" rx="8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.4"/>
+  <text x="442" y="403" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e3a8a">Workers × 3</text>
+  <text x="442" y="421" text-anchor="middle" font-size="10" fill="#475569">归类 / 2m 冷却去重</text>
+
+  <rect x="532" y="378" width="150" height="58" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.4"/>
+  <text x="607" y="403" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5b21b6">Tool Calling Loop</text>
+  <text x="607" y="421" text-anchor="middle" font-size="10" fill="#475569">R1 缺日志 → R2 补查</text>
+
+  <rect x="706" y="378" width="150" height="58" rx="8" fill="#ecfdf5" stroke="#16a34a" stroke-width="1.4"/>
+  <text x="781" y="403" text-anchor="middle" font-size="11.5" font-weight="700" fill="#166534">只读采集工具</text>
+  <text x="781" y="421" text-anchor="middle" font-size="9.5" fill="#475569">summary / events / logs</text>
+
+  <!-- Secret bar -->
+  <rect x="64" y="446" width="522" height="24" rx="5" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="325" y="462" text-anchor="middle" font-size="10" fill="#334155">Secret: k8s-diag-agent-llm（envFrom 注入 DIAG_MODEL / OPENAI_BASE_URL / OPENAI_API_KEY）</text>
+
+  <!-- Agent internal arrows -->
+  <line x1="196" y1="407" x2="218" y2="407" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arr-blue)"/>
+  <line x1="352" y1="407" x2="374" y2="407" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arr-blue)"/>
+  <line x1="508" y1="407" x2="530" y2="407" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arr-blue)"/>
+  <line x1="682" y1="407" x2="704" y2="407" stroke="#16a34a" stroke-width="1.5" marker-end="url(#arr-green)"/>
+
+  <!-- Watch arrow API Server -> Informer -->
+  <path d="M 650 304 L 650 322 L 130 322 L 130 376" fill="none" stroke="#2563eb" stroke-width="1.6" marker-end="url(#arr-blue)"/>
+  <text x="390" y="317" text-anchor="middle" font-size="10" fill="#1d4ed8">List / Watch（kubernetes.default.svc，SA Token 自动挂载）</text>
+
+  <!-- Tools -> API Server -->
+  <line x1="781" y1="378" x2="781" y2="306" stroke="#16a34a" stroke-width="1.6" marker-end="url(#arr-green)"/>
+  <text x="826" y="328" text-anchor="middle" font-size="9.5" fill="#166534">GET logs / LIST events</text>
+
+  <!-- Bottom External LLM & Output -->
+  <rect x="260" y="524" width="286" height="62" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.6"/>
+  <text x="403" y="550" text-anchor="middle" font-size="12.5" font-weight="700" fill="#5b21b6">qwen4-max（DashScope 兼容接口）</text>
+  <text x="403" y="570" text-anchor="middle" font-size="10" fill="#6d28d9">dashscope.aliyuncs.com/compatible-mode/v1</text>
+
+  <rect x="594" y="524" width="280" height="62" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.6"/>
+  <text x="734" y="550" text-anchor="middle" font-size="12.5" font-weight="700" fill="#166534">结构化根因诊断（8.43s）</text>
+  <text x="734" y="570" text-anchor="middle" font-size="10" fill="#15803d">命中 PG_MAX_CONNS="invalid-37b94cfa"</text>
+
+  <!-- Tool Calling Loop <-> LLM -->
+  <path d="M 594 436 L 594 494 L 403 494 L 403 522" fill="none" stroke="#475569" stroke-width="1.6" marker-start="url(#arr)" marker-end="url(#arr)"/>
+  <text x="498" y="489" text-anchor="middle" font-size="10" fill="#334155">HTTPS（仅收发文本与工具结果）</text>
+
+  <!-- Tool Calling Loop -> Diagnosis -->
+  <path d="M 628 436 L 628 506 L 734 506 L 734 522" fill="none" stroke="#16a34a" stroke-width="1.6" marker-end="url(#arr-green)"/>
+</svg>
